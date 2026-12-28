@@ -1,0 +1,712 @@
+openapi: 3.0.3
+info:
+  title: API AYELA
+  version: 0.1.0
+  description: |
+    Contrat de l'API AYELA (plateforme de recherche et de restitution d'objets perdus
+    via les commissariats et gendarmeries).
+
+    Acteurs : citoyen (compte par téléphone + code OTP), agent de poste, administrateur
+    (identifiant + mot de passe). Le citoyen trouveur n'a pas de compte : il utilise
+    uniquement les routes publiques (postes).
+
+    Règles générales
+    - Toutes les routes sont préfixées par /api/v1.
+    - Les routes marquées "public" n'ont pas besoin de jeton. Les autres demandent
+      l'en-tête `Authorization: Bearer <jeton>`.
+    - Les dates sont au format ISO 8601 (AAAA-MM-JJ, ou date et heure complètes).
+    - Les champs obligatoires sont aussi revérifiés par le serveur (réponse 400).
+
+    Points encore ouverts (non figés dans ce contrat) : seuil de similarité et
+    pondérations du score, durée de conservation (ARTCI), durée de validité exacte du
+    code OTP, statut CLOTUREE de la déclaration (à confirmer).
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Développement
+tags:
+  - name: Authentification
+  - name: Postes (public)
+  - name: Statistiques (public)
+  - name: Citoyen
+  - name: Agent de poste
+  - name: Administrateur
+security:
+  - bearerAuth: []
+paths:
+  /auth/otp:
+    post:
+      tags: [Authentification]
+      summary: Envoyer le code OTP
+      description: Cas d'utilisation « Envoyer le code OTP » (inclus dans Se connecter et S'inscrire). Limité à 3 envois par heure et par numéro.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [telephone, motif]
+              properties:
+                telephone: { $ref: '#/components/schemas/Telephone' }
+                motif: { type: string, enum: [CONNEXION, INSCRIPTION] }
+      responses:
+        '202': { description: 'Code envoyé par SMS' }
+        '400': { $ref: '#/components/responses/Invalide' }
+        '404': { description: 'Aucun compte pour ce numéro (motif CONNEXION)' }
+        '409': { description: 'Un compte existe déjà pour ce numéro (motif INSCRIPTION)' }
+        '429': { description: 'Trop d''envois, réessayer plus tard' }
+  /auth/connexion:
+    post:
+      tags: [Authentification]
+      summary: Se connecter (citoyen)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [telephone, code]
+              properties:
+                telephone: { $ref: '#/components/schemas/Telephone' }
+                code: { $ref: '#/components/schemas/Code' }
+      responses:
+        '200': { $ref: '#/components/responses/Session' }
+        '401': { description: 'Code incorrect ou expiré' }
+  /auth/inscription:
+    post:
+      tags: [Authentification]
+      summary: S'inscrire (citoyen)
+      description: Crée le compte après vérification du code OTP. La photo est ajoutée ensuite par PUT /citoyens/moi/photo.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nomCitoyen, prenomCitoyen, telephone, code]
+              properties:
+                nomCitoyen: { type: string, maxLength: 80 }
+                prenomCitoyen: { type: string, maxLength: 80 }
+                telephone: { $ref: '#/components/schemas/Telephone' }
+                code: { $ref: '#/components/schemas/Code' }
+      responses:
+        '201': { $ref: '#/components/responses/Session' }
+        '400': { $ref: '#/components/responses/Invalide' }
+        '401': { description: 'Code incorrect ou expiré' }
+        '409': { description: 'Un compte existe déjà pour ce numéro' }
+  /auth/personnel/connexion:
+    post:
+      tags: [Authentification]
+      summary: Se connecter (agent de poste ou administrateur)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [identifiant, motDePasse]
+              properties:
+                identifiant: { type: string }
+                motDePasse: { type: string, format: password }
+      responses:
+        '200': { $ref: '#/components/responses/SessionPersonnel' }
+        '401': { description: 'Identifiant ou mot de passe incorrect' }
+        '403': { description: 'Compte désactivé' }
+  /postes:
+    get:
+      tags: [Postes (public)]
+      summary: Trouver un poste pour déposer un objet
+      description: |
+        Avec `latitude` et `longitude` : les postes les plus proches, triés par distance (5 par défaut), avec la distance.
+        Sans position : tous les postes, classés par commune puis par nom.
+        Avec `q` : recherche sur le nom du poste ou la commune.
+      security: []
+      parameters:
+        - { name: latitude, in: query, schema: { type: number, format: double } }
+        - { name: longitude, in: query, schema: { type: number, format: double } }
+        - { name: limite, in: query, schema: { type: integer, default: 5, minimum: 1, maximum: 50 } }
+        - { name: q, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: Liste de postes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Poste' }
+  /postes/{idPoste}:
+    get:
+      tags: [Postes (public)]
+      summary: Détail d'un poste
+      security: []
+      parameters: [{ $ref: '#/components/parameters/idPoste' }]
+      responses:
+        '200':
+          description: Poste
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Poste' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+  /postes/{idPoste}/itineraire:
+    get:
+      tags: [Postes (public)]
+      summary: Afficher la carte et l'itinéraire
+      security: []
+      parameters:
+        - { $ref: '#/components/parameters/idPoste' }
+        - { name: latitude, in: query, required: true, schema: { type: number, format: double } }
+        - { name: longitude, in: query, required: true, schema: { type: number, format: double } }
+      responses:
+        '200':
+          description: Itinéraire vers le poste
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  distanceKm: { type: number, example: 0.8 }
+                  dureeMinutes: { type: integer, example: 4 }
+                  trace:
+                    type: array
+                    description: "Points du trajet, dans l'ordre"
+                    items:
+                      type: array
+                      minItems: 2
+                      maxItems: 2
+                      items: { type: number }
+  /statistiques:
+    get:
+      tags: [Statistiques (public)]
+      summary: Statistiques publiques
+      description: Ne compte que les déclarations faites dans l'application. Une déclaration contestée n'est pas comptée.
+      security: []
+      responses:
+        '200':
+          description: Chiffres publics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  objetsRetrouves: { type: integer }
+                  postesPartenaires: { type: integer }
+                  delais:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        tranche: { type: string, example: Moins de 48 heures }
+                        nombre: { type: integer }
+  /citoyens/moi:
+    get:
+      tags: [Citoyen]
+      summary: Mon profil
+      responses:
+        '200':
+          description: Profil du citoyen connecté
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Citoyen' }
+  /citoyens/moi/photo:
+    put:
+      tags: [Citoyen]
+      summary: Ajouter ou changer ma photo (facultative)
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: { type: string, format: binary }
+      responses:
+        '204': { description: 'Photo enregistrée' }
+        '413': { description: 'Fichier trop lourd' }
+  /declarations:
+    post:
+      tags: [Citoyen]
+      summary: Déclarer un objet perdu
+      description: La déclaration est créée avec le statut EN_RECHERCHE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DeclarationDemande' }
+      responses:
+        '201':
+          description: Déclaration enregistrée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Declaration' }
+        '400': { $ref: '#/components/responses/Invalide' }
+        '500': { description: 'Échec de l''enregistrement, réessayer plus tard (alternatif 4a)' }
+    get:
+      tags: [Citoyen]
+      summary: Mes déclarations
+      responses:
+        '200':
+          description: Déclarations du citoyen connecté
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Declaration' }
+  /declarations/{idDeclaration}/postes-correspondants:
+    get:
+      tags: [Citoyen]
+      summary: Postes correspondants à ma déclaration
+      description: "Ne donne que le poste et le nombre d'objets. Les détails de l'objet restent confidentiels : la vérification se fait en face à face au poste."
+      parameters: [{ $ref: '#/components/parameters/idDeclaration' }]
+      responses:
+        '200':
+          description: Postes qui détiennent un objet ressemblant
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    poste: { $ref: '#/components/schemas/Poste' }
+                    nombreObjets: { type: integer }
+        '404': { $ref: '#/components/responses/Introuvable' }
+  /notifications:
+    get:
+      tags: [Citoyen]
+      summary: Mes notifications
+      responses:
+        '200':
+          description: Notifications, les plus récentes d'abord
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Notification' }
+  /notifications/abonnement:
+    post:
+      tags: [Citoyen]
+      summary: Activer les notifications push de cet appareil
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [endpoint, cles]
+              properties:
+                endpoint: { type: string }
+                cles:
+                  type: object
+                  properties:
+                    p256dh: { type: string }
+                    auth: { type: string }
+      responses:
+        '204': { description: 'Appareil enregistré' }
+  /remises/{idRemise}/reponse:
+    put:
+      tags: [Citoyen]
+      summary: Répondre à « Avez-vous bien récupéré votre objet ? »
+      description: |
+        Première réponse possible pendant 5 minutes après la remise ; modification possible pendant 60 secondes après la réponse.
+        NON : la remise devient CONTESTEE et la déclaration est retirée du compteur.
+        Sans réponse : la remise reste COMPTEE.
+      parameters: [{ $ref: '#/components/parameters/idRemise' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reponseCitoyen]
+              properties:
+                reponseCitoyen: { type: string, enum: [OUI, NON] }
+      responses:
+        '200':
+          description: Réponse enregistrée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Remise' }
+        '403': { description: 'Cette remise ne concerne pas ce citoyen' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+        '409': { description: 'Délai dépassé (5 min pour répondre, 60 s pour modifier)' }
+  /agent/objets:
+    post:
+      tags: [Agent de poste]
+      summary: Enregistrer un objet trouvé
+      description: L'objet est créé avec le statut EN_STOCK, rattaché au poste de l'agent connecté.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ObjetDemande' }
+      responses:
+        '201':
+          description: Objet enregistré
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Objet' }
+        '400': { $ref: '#/components/responses/Invalide' }
+        '500': { description: 'Échec de l''enregistrement, réessayer plus tard (alternatif 2a)' }
+    get:
+      tags: [Agent de poste]
+      summary: Objets de mon poste
+      parameters:
+        - { name: statut, in: query, schema: { $ref: '#/components/schemas/StatutObjet' } }
+      responses:
+        '200':
+          description: Objets du poste de l'agent connecté
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Objet' }
+  /agent/objets/{idObjet}:
+    get:
+      tags: [Agent de poste]
+      summary: Détail d'un objet
+      parameters: [{ $ref: '#/components/parameters/idObjet' }]
+      responses:
+        '200':
+          description: Objet, avec ses signes distinctifs (visibles par l'agent seulement)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Objet' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+    put:
+      tags: [Agent de poste]
+      summary: Modifier un objet
+      parameters: [{ $ref: '#/components/parameters/idObjet' }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ObjetDemande' }
+      responses:
+        '200':
+          description: Objet modifié
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Objet' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+        '409': { description: 'Objet déjà remis, modification impossible' }
+  /agent/declarations:
+    get:
+      tags: [Agent de poste]
+      summary: Déclarations à choisir pour une remise
+      description: Déclarations EN_RECHERCHE, pour choisir celle du citoyen qui se présente au poste.
+      responses:
+        '200':
+          description: Déclarations
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/DeclarationAgent' }
+  /agent/remises:
+    post:
+      tags: [Agent de poste]
+      summary: Remettre l'objet
+      description: |
+        L'objet passe à REMIS, la déclaration à RESOLUE et elle est comptée tout de suite (remise COMPTEE).
+        Le citoyen est notifié et doit répondre Oui ou Non.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [idObjet, idDeclaration]
+              properties:
+                idObjet: { type: string, format: uuid }
+                idDeclaration: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Remise enregistrée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Remise' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+        '409': { description: 'Objet déjà remis ou déclaration déjà résolue' }
+  /admin/agents:
+    get:
+      tags: [Administrateur]
+      summary: Comptes des agents
+      responses:
+        '200':
+          description: Agents
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Agent' }
+    post:
+      tags: [Administrateur]
+      summary: Créer un compte agent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nomAgent, identifiantAgent, motDePasseProvisoire, idPoste]
+              properties:
+                nomAgent: { type: string }
+                identifiantAgent: { type: string }
+                motDePasseProvisoire: { type: string, format: password }
+                idPoste: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Compte créé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Agent' }
+        '409': { description: 'Identifiant déjà utilisé' }
+  /admin/agents/{idAgent}/statut:
+    patch:
+      tags: [Administrateur]
+      summary: Désactiver ou réactiver un compte agent
+      parameters:
+        - { name: idAgent, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [compteActif]
+              properties:
+                compteActif: { type: boolean }
+      responses:
+        '200':
+          description: Compte mis à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Agent' }
+  /admin/postes:
+    get:
+      tags: [Administrateur]
+      summary: Liste des postes
+      responses:
+        '200':
+          description: Postes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Poste' }
+    post:
+      tags: [Administrateur]
+      summary: Inscrire un poste
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nomPoste, typePoste, commune, position]
+              properties:
+                nomPoste: { type: string }
+                typePoste: { $ref: '#/components/schemas/TypePoste' }
+                commune: { type: string }
+                position: { $ref: '#/components/schemas/Position' }
+      responses:
+        '201':
+          description: Poste inscrit
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Poste' }
+  /admin/remises-contestees:
+    get:
+      tags: [Administrateur]
+      summary: Consulter les remises contestées
+      responses:
+        '200':
+          description: Remises dont le citoyen a répondu NON
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/RemiseContestee' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Le jeton contient le rôle (CITOYEN, AGENT ou ADMIN). Un rôle ne peut pas appeler les routes d'un autre rôle (403).
+  parameters:
+    idPoste: { name: idPoste, in: path, required: true, schema: { type: string, format: uuid } }
+    idDeclaration: { name: idDeclaration, in: path, required: true, schema: { type: string, format: uuid } }
+    idObjet: { name: idObjet, in: path, required: true, schema: { type: string, format: uuid } }
+    idRemise: { name: idRemise, in: path, required: true, schema: { type: string, format: uuid } }
+  responses:
+    Invalide:
+      description: Champs manquants ou invalides
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erreur' }
+    Introuvable:
+      description: Ressource introuvable
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erreur' }
+    Session:
+      description: Connexion réussie
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              jeton: { type: string }
+              citoyen: { $ref: '#/components/schemas/Citoyen' }
+    SessionPersonnel:
+      description: Connexion réussie
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              jeton: { type: string }
+              role: { type: string, enum: [AGENT, ADMIN] }
+              nom: { type: string }
+              poste: { $ref: '#/components/schemas/Poste' }
+  schemas:
+    Telephone:
+      type: string
+      description: Numéro au format international
+      example: '+2250700000000'
+    Code:
+      type: string
+      pattern: '^[0-9]{6}$'
+      example: '123456'
+    Position:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude: { type: number, format: double, example: 5.36 }
+        longitude: { type: number, format: double, example: -4.0083 }
+    TypePoste:
+      type: string
+      enum: [COMMISSARIAT, GENDARMERIE]
+    StatutObjet:
+      type: string
+      enum: [EN_STOCK, REMIS]
+    StatutDeclaration:
+      type: string
+      enum: [EN_RECHERCHE, RESOLUE, CLOTUREE]
+    StatutRemise:
+      type: string
+      enum: [COMPTEE, CONTESTEE]
+    Erreur:
+      type: object
+      properties:
+        code: { type: string, example: CHAMP_INVALIDE }
+        message: { type: string }
+        champs:
+          type: array
+          items:
+            type: object
+            properties:
+              champ: { type: string }
+              message: { type: string }
+    Citoyen:
+      type: object
+      properties:
+        idCitoyen: { type: string, format: uuid }
+        nomCitoyen: { type: string }
+        prenomCitoyen: { type: string }
+        telephoneCitoyen: { $ref: '#/components/schemas/Telephone' }
+        photoUrl: { type: string, nullable: true }
+    Poste:
+      type: object
+      properties:
+        idPoste: { type: string, format: uuid }
+        nomPoste: { type: string }
+        typePoste: { $ref: '#/components/schemas/TypePoste' }
+        commune: { type: string }
+        position: { $ref: '#/components/schemas/Position' }
+        distanceKm:
+          type: number
+          nullable: true
+          description: Présente seulement si la position du citoyen a été fournie
+        dureeMinutes: { type: integer, nullable: true }
+    DeclarationDemande:
+      type: object
+      required: [typeObjetPerdu, descriptionPerte, dateApproximative, communeQuartier]
+      properties:
+        typeObjetPerdu: { type: string, example: Téléphone }
+        descriptionPerte: { type: string, maxLength: 500 }
+        dateApproximative: { type: string, format: date }
+        communeQuartier: { type: string }
+    Declaration:
+      allOf:
+        - $ref: '#/components/schemas/DeclarationDemande'
+        - type: object
+          properties:
+            idDeclaration: { type: string, format: uuid }
+            statutDeclaration: { $ref: '#/components/schemas/StatutDeclaration' }
+            aDesCorrespondances: { type: boolean }
+    DeclarationAgent:
+      type: object
+      properties:
+        idDeclaration: { type: string, format: uuid }
+        typeObjetPerdu: { type: string }
+        descriptionPerte: { type: string }
+        nomCitoyen: { type: string }
+        prenomCitoyen: { type: string }
+    ObjetDemande:
+      type: object
+      required: [typeObjetTrouve, descriptionObjet, dateDecouverte, communeDecouverte]
+      properties:
+        typeObjetTrouve: { type: string }
+        descriptionObjet: { type: string, maxLength: 500 }
+        dateDecouverte: { type: string, format: date }
+        communeDecouverte: { type: string }
+        photo: { type: string, format: binary, description: 'Facultative, conservée chiffrée' }
+        signesDistinctifs: { type: string, description: 'Confidentiel, jamais montré au citoyen' }
+    Objet:
+      allOf:
+        - $ref: '#/components/schemas/ObjetDemande'
+        - type: object
+          properties:
+            idObjet: { type: string, format: uuid }
+            statutObjet: { $ref: '#/components/schemas/StatutObjet' }
+            idPoste: { type: string, format: uuid }
+            idAgent: { type: string, format: uuid }
+    Remise:
+      type: object
+      properties:
+        idRemise: { type: string, format: uuid }
+        dateRemise: { type: string, format: date-time }
+        statutRemise: { $ref: '#/components/schemas/StatutRemise' }
+        reponseCitoyen: { type: string, enum: [OUI, NON, SANS_REPONSE] }
+        dateReponse: { type: string, format: date-time, nullable: true }
+    RemiseContestee:
+      allOf:
+        - $ref: '#/components/schemas/Remise'
+        - type: object
+          properties:
+            typeObjet: { type: string }
+            poste: { type: string }
+            nomAgent: { type: string }
+    Notification:
+      type: object
+      properties:
+        idNotification: { type: string, format: uuid }
+        typeNotification: { type: string, enum: [CONCORDANCE, REMISE] }
+        message: { type: string }
+        dateEnvoi: { type: string, format: date-time }
+        idDeclaration: { type: string, format: uuid, nullable: true }
+        idRemise: { type: string, format: uuid, nullable: true }
+    Agent:
+      type: object
+      properties:
+        idAgent: { type: string, format: uuid }
+        nomAgent: { type: string }
+        identifiantAgent: { type: string }
+        compteActif: { type: boolean }
+        poste: { $ref: '#/components/schemas/Poste' }
