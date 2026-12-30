@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
+import SaisieCode from '../components/SaisieCode'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { envoyerCode, messageErreur, seConnecter } from '../api/auth'
 import { DELAI_RENVOI_SECONDES, MODE_DEMO, VALIDITE_CODE_MINUTES } from '../api/config'
@@ -76,7 +77,6 @@ export default function Connexion() {
 
   return (
     <div className="mx-auto max-w-md p-6">
-      <h1 className="text-2xl font-bold">Connexion</h1>
       <MentionObligatoire />
 
       {etape === 'telephone' ? (
@@ -131,22 +131,19 @@ export default function Connexion() {
           {MODE_DEMO && (
             <p className="text-sm text-muted">Mode démonstration : le code est 123456.</p>
           )}
-          <label htmlFor="code" className="block font-medium">
+                    <p className="font-medium">
             Code reçu par SMS
             <Etoile />
-          </label>
-          <input
-            id="code"
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            placeholder="123456"
-            aria-required="true"
-            className={`${classeChamp} text-center text-xl tracking-widest`}
-            {...formCode.register('code')}
+          </p>
+          <Controller
+            control={formCode.control}
+            name="code"
+            defaultValue=""
+            render={({ field }) => (
+              <SaisieCode valeur={field.value ?? ''} onChange={field.onChange} />
+            )}
           />
-          {formCode.formState.errors.code && (
+                   {formCode.formState.errors.code && (
             <p className="text-sm text-redt">{formCode.formState.errors.code.message}</p>
           )}
           {erreur && <p className="text-sm text-redt">{erreur}</p>}

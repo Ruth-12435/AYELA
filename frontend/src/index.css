@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./fond-illustre.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

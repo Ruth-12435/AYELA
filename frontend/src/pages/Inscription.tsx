@@ -1,10 +1,11 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { envoyerCode, envoyerPhoto, ErreurApi, messageErreur, sInscrire } from '../api/auth'
 import { DELAI_RENVOI_SECONDES, MODE_DEMO, VALIDITE_CODE_MINUTES } from '../api/config'
 import { Etoile, MentionObligatoire } from '../components/Obligatoire'
+import SaisieCode from '../components/SaisieCode'
 import { useCompteARebours } from '../hooks/useCompteARebours'
 import { enregistrerSession } from '../hooks/useSession'
 import {
@@ -122,7 +123,6 @@ export default function Inscription() {
 
   return (
     <div className="mx-auto max-w-md p-6">
-      <h1 className="text-2xl font-bold">Créer un compte</h1>
       <MentionObligatoire />
 
       {etape === 'formulaire' ? (
@@ -251,20 +251,17 @@ export default function Inscription() {
           {MODE_DEMO && (
             <p className="text-sm text-muted">Mode démonstration : le code est 123456.</p>
           )}
-          <label htmlFor="code" className="block font-medium">
+          <p className="font-medium">
             Code reçu par SMS
             <Etoile />
-          </label>
-          <input
-            id="code"
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            maxLength={6}
-            placeholder="123456"
-            aria-required="true"
-            className={`${classeChamp} text-center text-xl tracking-widest`}
-            {...formCode.register('code')}
+          </p>
+          <Controller
+            control={formCode.control}
+            name="code"
+            defaultValue=""
+            render={({ field }) => (
+              <SaisieCode valeur={field.value ?? ''} onChange={field.onChange} />
+            )}
           />
           {formCode.formState.errors.code && (
             <p className="text-sm text-redt">{formCode.formState.errors.code.message}</p>

@@ -1,6 +1,7 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import Placeholder from './components/Placeholder'
+import Accueil from './pages/Accueil'
 import Connexion from './pages/Connexion'
 import Inscription from './pages/Inscription'
 
@@ -9,7 +10,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route element={<Layout />}>
-          <Route path="/" element={<Placeholder titre="Accueil" />} />
+          <Route path="/" element={<Accueil />} />
           <Route path="/postes" element={<Placeholder titre="Trouver un poste" />} />
           <Route path="/declarer" element={<Placeholder titre="Déclarer un objet perdu" />} />
           <Route path="/mes-declarations" element={<Placeholder titre="Mes déclarations" />} />

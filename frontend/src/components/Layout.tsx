@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { effacerSession, useSession } from '../hooks/useSession'
 import { useTheme } from '../hooks/useTheme'
 
@@ -14,13 +14,33 @@ const liens = [
   { chemin: '/mentions-legales', texte: 'Mentions légales' },
 ]
 
+// Titre affiché à côté de la flèche retour, selon l'adresse de l'écran
+const titres: Record<string, string> = {
+  '/postes': "Où déposer l'objet ?",
+  '/declarer': 'Déclarer un objet perdu',
+  '/mes-declarations': 'Mes déclarations',
+  '/notifications': 'Notifications',
+  '/statistiques': 'Statistiques',
+  '/connexion': 'Connexion',
+  '/inscription': 'Créer un compte',
+  '/mentions-legales': 'Mentions légales',
+}
+
 export default function Layout() {
   const [ouvert, setOuvert] = useState(false)
   const { theme, toggle } = useTheme()
   const session = useSession()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+
+  function retour() {
+    // Page ouverte directement : pas d'écran précédent, on va à l'accueil
+    if (window.history.state?.idx > 0) navigate(-1)
+    else navigate('/')
+  }
 
   return (
-    <div className="min-h-screen bg-page text-ink">
+    <div className="flex min-h-screen flex-col bg-page text-ink">
       <header className="flex items-center gap-3 border-b border-line bg-card px-4 py-3">
         <button
           onClick={() => setOuvert(true)}
@@ -38,6 +58,31 @@ export default function Layout() {
           {theme === 'dark' ? '☀️' : '🌙'}
         </button>
       </header>
+
+      {pathname !== '/' && (
+        <div className="flex items-center gap-2 border-b border-line bg-card px-2 py-2">
+          <button
+            onClick={retour}
+            aria-label="Retour"
+            className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-soft"
+          >
+            <svg
+              width="22"
+              height="22"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+          </button>
+          <h1 className="text-xl font-bold">{titres[pathname] ?? 'Page introuvable'}</h1>
+        </div>
+      )}
 
       {ouvert && (
         <div
@@ -100,7 +145,7 @@ export default function Layout() {
         )}
       </nav>
 
-      <main>
+      <main className="fond-illustre flex-1">
         <Outlet />
       </main>
     </div>
