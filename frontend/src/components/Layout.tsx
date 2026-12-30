@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
+import { useTheme } from '../hooks/useTheme'
 
 const liens = [
   { chemin: '/', texte: 'Accueil' },
@@ -14,10 +15,11 @@ const liens = [
 
 export default function Layout() {
   const [ouvert, setOuvert] = useState(false)
+  const { theme, toggle } = useTheme()
 
   return (
-    <div className="min-h-screen bg-white text-slate-900">
-      <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
+    <div className="min-h-screen bg-page text-ink">
+      <header className="flex items-center gap-3 border-b border-line bg-card px-4 py-3">
         <button
           onClick={() => setOuvert(true)}
           aria-label="Ouvrir le menu"
@@ -25,23 +27,30 @@ export default function Layout() {
         >
           ☰
         </button>
-        <span className="text-lg font-bold text-blue-700">AYELA</span>
+        <span className="text-lg font-bold text-link">AYELA</span>
+        <button
+          onClick={toggle}
+          aria-label="Changer de thème"
+          className="ml-auto rounded p-2 text-xl"
+        >
+          {theme === 'dark' ? '☀️' : '🌙'}
+        </button>
       </header>
 
       {ouvert && (
         <div
-          className="fixed inset-0 z-40 bg-black/40"
+          className="fixed inset-0 z-40 bg-black/50"
           onClick={() => setOuvert(false)}
         />
       )}
 
       <nav
-        className={`fixed left-0 top-0 z-50 h-full w-72 bg-white p-4 shadow-lg transition-transform ${
+        className={`fixed left-0 top-0 z-50 h-full w-72 bg-card p-4 shadow-lg transition-transform ${
           ouvert ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="mb-4 flex items-center justify-between">
-          <span className="text-lg font-bold text-blue-700">AYELA</span>
+          <span className="text-lg font-bold text-link">AYELA</span>
           <button
             onClick={() => setOuvert(false)}
             aria-label="Fermer le menu"
@@ -60,8 +69,8 @@ export default function Layout() {
                 className={({ isActive }) =>
                   `block rounded px-3 py-2 ${
                     isActive
-                      ? 'bg-blue-50 font-semibold text-blue-700'
-                      : 'hover:bg-slate-100'
+                      ? 'bg-soft font-semibold text-link'
+                      : 'hover:bg-soft'
                   }`
                 }
               >
