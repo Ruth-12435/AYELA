@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
+import { effacerSession, useSession } from '../hooks/useSession'
 import { useTheme } from '../hooks/useTheme'
 
 const liens = [
@@ -16,6 +17,7 @@ const liens = [
 export default function Layout() {
   const [ouvert, setOuvert] = useState(false)
   const { theme, toggle } = useTheme()
+  const session = useSession()
 
   return (
     <div className="min-h-screen bg-page text-ink">
@@ -59,26 +61,43 @@ export default function Layout() {
             ✕
           </button>
         </div>
+
         <ul className="space-y-1">
-          {liens.map((lien) => (
-            <li key={lien.chemin}>
-              <NavLink
-                to={lien.chemin}
-                end={lien.chemin === '/'}
-                onClick={() => setOuvert(false)}
-                className={({ isActive }) =>
-                  `block rounded px-3 py-2 ${
-                    isActive
-                      ? 'bg-soft font-semibold text-link'
-                      : 'hover:bg-soft'
-                  }`
-                }
-              >
-                {lien.texte}
-              </NavLink>
-            </li>
-          ))}
+          {liens
+            .filter((lien) => !(session && lien.chemin === '/connexion'))
+            .map((lien) => (
+              <li key={lien.chemin}>
+                <NavLink
+                  to={lien.chemin}
+                  end={lien.chemin === '/'}
+                  onClick={() => setOuvert(false)}
+                  className={({ isActive }) =>
+                    `block rounded px-3 py-2 ${
+                      isActive
+                        ? 'bg-soft font-semibold text-link'
+                        : 'hover:bg-soft'
+                    }`
+                  }
+                >
+                  {lien.texte}
+                </NavLink>
+              </li>
+            ))}
         </ul>
+
+        {session && (
+          <div className="mt-4 border-t border-line pt-4">
+            <p className="px-3 text-sm text-muted">
+              Connecté : {session.citoyen.prenomCitoyen} {session.citoyen.nomCitoyen}
+            </p>
+            <button
+              onClick={effacerSession}
+              className="mt-2 block w-full rounded px-3 py-2 text-left hover:bg-soft"
+            >
+              Se déconnecter
+            </button>
+          </div>
+        )}
       </nav>
 
       <main>
