@@ -67,3 +67,48 @@ export async function seConnecter(telephone: string, code: string): Promise<Sess
   }
   return (await appeler<Session>('/auth/connexion', { telephone, code })) as Session
 }
+
+export type DonneesInscription = {
+  nomCitoyen: string
+  prenomCitoyen: string
+  telephone: string
+  code: string
+}
+
+export async function sInscrire(donnees: DonneesInscription): Promise<Session> {
+  if (MODE_DEMO) {
+    await pause(500)
+    if (donnees.code !== '123456') throw new ErreurApi(401, 'Code incorrect ou expiré.')
+    return {
+      jeton: 'jeton-de-demonstration',
+      citoyen: {
+        idCitoyen: 'demo',
+        nomCitoyen: donnees.nomCitoyen,
+        prenomCitoyen: donnees.prenomCitoyen,
+        telephoneCitoyen: donnees.telephone,
+        photoUrl: null,
+      },
+    }
+  }
+  return (await appeler<Session>('/auth/inscription', donnees)) as Session
+}
+
+export async function envoyerPhoto(jeton: string, fichier: File): Promise<void> {
+  if (MODE_DEMO) {
+    await pause(300)
+    return
+  }
+  const corps = new FormData()
+  corps.append('photo', fichier)
+  const reponse = await fetch(`${API_URL}/citoyens/moi/photo`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${jeton}` },
+    body: corps,
+  })
+  if (!reponse.ok) {
+    throw new ErreurApi(
+      reponse.status,
+      reponse.status === 413 ? 'La photo est trop lourde.' : 'La photo n’a pas été enregistrée.',
+    )
+  }
+}

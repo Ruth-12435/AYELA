@@ -1,7 +1,8 @@
-import Connexion from './pages/Connexion'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import Placeholder from './components/Placeholder'
+import Connexion from './pages/Connexion'
+import Inscription from './pages/Inscription'
 
 export default function App() {
   return (
@@ -15,7 +16,7 @@ export default function App() {
           <Route path="/notifications" element={<Placeholder titre="Notifications" />} />
           <Route path="/statistiques" element={<Placeholder titre="Statistiques" />} />
           <Route path="/connexion" element={<Connexion />} />
-          <Route path="/inscription" element={<Placeholder titre="Créer un compte" />} />
+          <Route path="/inscription" element={<Inscription />} />
           <Route path="/mentions-legales" element={<Placeholder titre="Mentions légales" />} />
           <Route path="*" element={<Placeholder titre="Page introuvable" />} />
         </Route>
