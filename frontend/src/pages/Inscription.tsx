@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { envoyerCode, envoyerPhoto, ErreurApi, messageErreur, sInscrire } from '../api/auth'
@@ -34,6 +34,10 @@ export default function Inscription() {
   const [chargement, setChargement] = useState(false)
   const { reste, demarrer } = useCompteARebours(DELAI_RENVOI_SECONDES)
   const navigate = useNavigate()
+  const location = useLocation()
+
+  // Écran voulu avant d'être renvoyé ici (accueil par défaut)
+  const apres = (location.state as { apres?: string } | null)?.apres ?? '/'
 
   const formInscription = useForm<ChampInscription>({
     resolver: zodResolver(schemaInscription),
@@ -111,7 +115,7 @@ export default function Inscription() {
           // le compte est créé : la photo pourra être ajoutée plus tard
         }
       }
-      navigate('/')
+      navigate(apres, { replace: true })
     } catch (e) {
       setErreur(messageErreur(e))
     } finally {
@@ -223,7 +227,7 @@ export default function Inscription() {
             <p className="text-sm text-redt">
               {erreur}{' '}
               {compteExiste && (
-                <Link to="/connexion" className="font-semibold underline">
+                <Link to="/connexion" state={{ apres }} className="font-semibold underline">
                   Se connecter
                 </Link>
               )}
@@ -235,7 +239,7 @@ export default function Inscription() {
           </button>
           <p className="text-center text-muted">
             Vous avez déjà un compte ?{' '}
-            <Link to="/connexion" className="font-semibold text-link">
+            <Link to="/connexion" state={{ apres }} className="font-semibold text-link">
               Se connecter
             </Link>
           </p>

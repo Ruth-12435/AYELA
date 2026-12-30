@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Controller, useForm } from 'react-hook-form'
-import SaisieCode from '../components/SaisieCode'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { envoyerCode, messageErreur, seConnecter } from '../api/auth'
 import { DELAI_RENVOI_SECONDES, MODE_DEMO, VALIDITE_CODE_MINUTES } from '../api/config'
 import { Etoile, MentionObligatoire } from '../components/Obligatoire'
+import SaisieCode from '../components/SaisieCode'
 import { useCompteARebours } from '../hooks/useCompteARebours'
 import { enregistrerSession } from '../hooks/useSession'
 import {
@@ -28,6 +28,10 @@ export default function Connexion() {
   const [chargement, setChargement] = useState(false)
   const { reste, demarrer } = useCompteARebours(DELAI_RENVOI_SECONDES)
   const navigate = useNavigate()
+  const location = useLocation()
+
+  // Écran voulu avant d'être renvoyé ici (accueil par défaut)
+  const apres = (location.state as { apres?: string } | null)?.apres ?? '/'
 
   const formTelephone = useForm<ChampTelephone>({ resolver: zodResolver(schemaTelephone) })
   const formCode = useForm<ChampCode>({ resolver: zodResolver(schemaCode) })
@@ -67,7 +71,7 @@ export default function Connexion() {
     try {
       const session = await seConnecter(telephone, valeurs.code)
       enregistrerSession(session)
-      navigate('/')
+      navigate(apres, { replace: true })
     } catch (e) {
       setErreur(messageErreur(e))
     } finally {
@@ -77,6 +81,11 @@ export default function Connexion() {
 
   return (
     <div className="mx-auto max-w-md p-6">
+      {apres !== '/' && (
+        <p className="mb-4 rounded-xl bg-soft p-3 text-sm">
+          Connectez-vous pour accéder à cette page.
+        </p>
+      )}
       <MentionObligatoire />
 
       {etape === 'telephone' ? (
@@ -115,7 +124,7 @@ export default function Connexion() {
           </button>
           <p className="text-center text-muted">
             Pas encore de compte ?{' '}
-            <Link to="/inscription" className="font-semibold text-link">
+            <Link to="/inscription" state={{ apres }} className="font-semibold text-link">
               Créer un compte
             </Link>
           </p>
@@ -131,7 +140,7 @@ export default function Connexion() {
           {MODE_DEMO && (
             <p className="text-sm text-muted">Mode démonstration : le code est 123456.</p>
           )}
-                    <p className="font-medium">
+          <p className="font-medium">
             Code reçu par SMS
             <Etoile />
           </p>
@@ -143,7 +152,7 @@ export default function Connexion() {
               <SaisieCode valeur={field.value ?? ''} onChange={field.onChange} />
             )}
           />
-                   {formCode.formState.errors.code && (
+          {formCode.formState.errors.code && (
             <p className="text-sm text-redt">{formCode.formState.errors.code.message}</p>
           )}
           {erreur && <p className="text-sm text-redt">{erreur}</p>}
