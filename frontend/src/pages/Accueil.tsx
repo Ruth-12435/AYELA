@@ -57,7 +57,7 @@ export default function Accueil() {
           to="/statistiques"
           className="flex min-h-[56px] w-full items-center justify-between rounded-2xl border border-line bg-soft px-[18px] font-semibold text-link"
         >
-          <span>Voir les statistiques publiques</span>
+          <span>Voir les statistiques</span>
           <svg
             width="18"
             height="18"

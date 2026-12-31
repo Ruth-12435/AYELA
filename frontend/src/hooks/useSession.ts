@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { clientRequetes } from '../api/client'
 import type { Session } from '../api/types'
 
 const CLE = 'ayela-session'
@@ -16,6 +17,8 @@ let brut: string | null = lire()
 
 function changer(valeur: string | null) {
   brut = valeur
+  // Nouvelle session ou fin de session : on oublie les données de la personne précédente
+  clientRequetes.clear()
   try {
     if (valeur) localStorage.setItem(CLE, valeur)
     else localStorage.removeItem(CLE)
@@ -37,6 +40,16 @@ function abonner(ecouteur: () => void) {
   ecouteurs.add(ecouteur)
   return () => {
     ecouteurs.delete(ecouteur)
+  }
+}
+
+// Jeton de la session en cours (lu hors d'un composant, par exemple dans src/api/http.ts)
+export function jetonActuel(): string | null {
+  if (!brut) return null
+  try {
+    return (JSON.parse(brut) as Session).jeton
+  } catch {
+    return null
   }
 }
 

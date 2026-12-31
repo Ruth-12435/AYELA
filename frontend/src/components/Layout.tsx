@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { effacerSession, useSession } from '../hooks/useSession'
+import { useEnLigne } from '../hooks/useEnLigne'
+import { useNombreNonLues } from '../hooks/useNotifications'
 import { useTheme } from '../hooks/useTheme'
+import HorsLigne from './HorsLigne'
+import PastilleNombre from './PastilleNombre'
 
 const liens = [
   { chemin: '/', texte: 'Accueil' },
@@ -10,20 +14,31 @@ const liens = [
   { chemin: '/mes-declarations', texte: 'Mes déclarations' },
   { chemin: '/notifications', texte: 'Notifications' },
   { chemin: '/statistiques', texte: 'Statistiques' },
+  { chemin: '/parametres', texte: 'Paramètres' },
   { chemin: '/connexion', texte: 'Connexion' },
   { chemin: '/mentions-legales', texte: 'Mentions légales' },
 ]
 
-// Titre affiché à côté de la flèche retour, selon l'adresse de l'écran
+// Titre affiché à côté de la flèche retour, selon l'adresse de l'écran.
+// Sans titre (null), la barre n'est pas affichée : l'écran a son propre titre.
 const titres: Record<string, string> = {
   '/postes': "Où déposer l'objet ?",
   '/declarer': 'Déclarer un objet perdu',
   '/mes-declarations': 'Mes déclarations',
   '/notifications': 'Notifications',
   '/statistiques': 'Statistiques',
+  '/parametres': 'Paramètres',
   '/connexion': 'Connexion',
   '/inscription': 'Créer un compte',
   '/mentions-legales': 'Mentions légales',
+}
+
+function titreDe(pathname: string): string | null {
+  if (titres[pathname]) return titres[pathname]
+  if (/^\/postes\/[^/]+$/.test(pathname)) return 'Itinéraire'
+  if (/^\/mes-declarations\/[^/]+\/postes$/.test(pathname)) return 'Postes correspondants'
+  if (/^\/remises\/[^/]+$/.test(pathname)) return 'Confirmation de récupération'
+  return null
 }
 
 export default function Layout() {
@@ -32,6 +47,9 @@ export default function Layout() {
   const session = useSession()
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const enLigne = useEnLigne()
+  const nonLues = useNombreNonLues()
+  const titre = titreDe(pathname)
 
   function retour() {
     // Page ouverte directement : pas d'écran précédent, on va à l'accueil
@@ -44,10 +62,15 @@ export default function Layout() {
       <header className="flex items-center gap-3 border-b border-line bg-card px-4 py-3">
         <button
           onClick={() => setOuvert(true)}
-          aria-label="Ouvrir le menu"
-          className="rounded p-2 text-2xl"
+          aria-label={
+            nonLues > 0
+              ? `Ouvrir le menu (${nonLues} notification${nonLues > 1 ? 's' : ''} non lue${nonLues > 1 ? 's' : ''})`
+              : 'Ouvrir le menu'
+          }
+          className="relative rounded p-2 text-2xl"
         >
           ☰
+          <PastilleNombre nombre={nonLues} className="absolute -right-1 -top-1" />
         </button>
         <span className="text-lg font-bold text-link">AYELA</span>
         <button
@@ -59,7 +82,7 @@ export default function Layout() {
         </button>
       </header>
 
-      {pathname !== '/' && (
+      {titre && (
         <div className="flex items-center gap-2 border-b border-line bg-card px-2 py-2">
           <button
             onClick={retour}
@@ -80,7 +103,7 @@ export default function Layout() {
               <path d="M15 6l-6 6 6 6" />
             </svg>
           </button>
-          <h1 className="text-xl font-bold">{titres[pathname] ?? 'Page introuvable'}</h1>
+          <h1 className="text-xl font-bold">{titre}</h1>
         </div>
       )}
 
@@ -109,7 +132,11 @@ export default function Layout() {
 
         <ul className="space-y-1">
           {liens
-            .filter((lien) => !(session && lien.chemin === '/connexion'))
+            .filter((lien) => {
+              if (lien.chemin === '/connexion') return !session
+              if (lien.chemin === '/parametres') return Boolean(session)
+              return true
+            })
             .map((lien) => (
               <li key={lien.chemin}>
                 <NavLink
@@ -117,7 +144,7 @@ export default function Layout() {
                   end={lien.chemin === '/'}
                   onClick={() => setOuvert(false)}
                   className={({ isActive }) =>
-                    `block rounded px-3 py-2 ${
+                    `flex items-center justify-between rounded px-3 py-2 ${
                       isActive
                         ? 'bg-soft font-semibold text-link'
                         : 'hover:bg-soft'
@@ -125,6 +152,7 @@ export default function Layout() {
                   }
                 >
                   {lien.texte}
+                  {lien.chemin === '/notifications' && <PastilleNombre nombre={nonLues} />}
                 </NavLink>
               </li>
             ))}
@@ -136,7 +164,10 @@ export default function Layout() {
               Connecté : {session.citoyen.prenomCitoyen} {session.citoyen.nomCitoyen}
             </p>
             <button
-              onClick={effacerSession}
+              onClick={() => {
+                setOuvert(false)
+                effacerSession()
+              }}
               className="mt-2 block w-full rounded px-3 py-2 text-left hover:bg-soft"
             >
               Se déconnecter
@@ -146,7 +177,11 @@ export default function Layout() {
       </nav>
 
       <main className="fond-illustre flex-1">
-        <Outlet />
+        {!enLigne && <HorsLigne />}
+        {/* Le contenu reste en place hors ligne : on ne perd pas ce qui était saisi */}
+        <div className={enLigne ? '' : 'hidden'}>
+          <Outlet />
+        </div>
       </main>
     </div>
   )

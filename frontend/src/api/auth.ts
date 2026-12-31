@@ -1,32 +1,8 @@
-import { API_URL, MODE_DEMO } from './config'
+import { MODE_DEMO } from './config'
+import { ErreurApi, pause, requete } from './http'
 import type { Session } from './types'
 
-export class ErreurApi extends Error {
-  statut: number
-
-  constructor(statut: number, message: string) {
-    super(message)
-    this.statut = statut
-  }
-}
-
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
-async function appeler<T>(chemin: string, corps: unknown): Promise<T | null> {
-  const reponse = await fetch(`${API_URL}${chemin}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(corps),
-  })
-
-  const texte = await reponse.text()
-  const donnees = texte ? JSON.parse(texte) : null
-
-  if (!reponse.ok) {
-    throw new ErreurApi(reponse.status, donnees?.message ?? 'Une erreur est survenue.')
-  }
-  return donnees as T | null
-}
+export { ErreurApi }
 
 export function messageErreur(erreur: unknown): string {
   if (erreur instanceof ErreurApi) {
@@ -47,7 +23,7 @@ export async function envoyerCode(
     await pause(500)
     return
   }
-  await appeler('/auth/otp', { telephone, motif })
+  await requete('/auth/otp', { methode: 'POST', corps: { telephone, motif } })
 }
 
 export async function seConnecter(telephone: string, code: string): Promise<Session> {
@@ -65,7 +41,7 @@ export async function seConnecter(telephone: string, code: string): Promise<Sess
       },
     }
   }
-  return (await appeler<Session>('/auth/connexion', { telephone, code })) as Session
+  return requete<Session>('/auth/connexion', { methode: 'POST', corps: { telephone, code } })
 }
 
 export type DonneesInscription = {
@@ -90,7 +66,7 @@ export async function sInscrire(donnees: DonneesInscription): Promise<Session> {
       },
     }
   }
-  return (await appeler<Session>('/auth/inscription', donnees)) as Session
+  return requete<Session>('/auth/inscription', { methode: 'POST', corps: donnees })
 }
 
 export async function envoyerPhoto(jeton: string, fichier: File): Promise<void> {
@@ -98,17 +74,14 @@ export async function envoyerPhoto(jeton: string, fichier: File): Promise<void> 
     await pause(300)
     return
   }
-  const corps = new FormData()
-  corps.append('photo', fichier)
-  const reponse = await fetch(`${API_URL}/citoyens/moi/photo`, {
-    method: 'PUT',
-    headers: { Authorization: `Bearer ${jeton}` },
-    body: corps,
-  })
-  if (!reponse.ok) {
-    throw new ErreurApi(
-      reponse.status,
-      reponse.status === 413 ? 'La photo est trop lourde.' : 'La photo n’a pas été enregistrée.',
-    )
+  const formulaire = new FormData()
+  formulaire.append('photo', fichier)
+  try {
+    await requete('/citoyens/moi/photo', { methode: 'PUT', formulaire, jeton })
+  } catch (e) {
+    if (e instanceof ErreurApi && e.statut === 413) {
+      throw new ErreurApi(413, 'La photo est trop lourde.')
+    }
+    throw e
   }
 }
