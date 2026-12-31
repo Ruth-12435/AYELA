@@ -1,3 +1,5 @@
+
+
 // Écran « Mentions légales » : texte fixe, sans appel à l'API
 export default function MentionsLegales() {
   return (
@@ -17,6 +19,7 @@ export default function MentionsLegales() {
         <h2 className="mb-1 text-lg font-bold">Contact</h2>
         <p className="text-muted">[COORDONNÉES À COMPLÉTER]</p>
       </section>
+      
     </div>
   )
 }

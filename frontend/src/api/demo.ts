@@ -17,7 +17,7 @@ import type {
   Statistiques,
 } from './types'
 
-const postes: Poste[] = [
+export const postes: Poste[] = [
   poste('cocody', 'Commissariat de Cocody', 'COMMISSARIAT', 'Cocody', 5.36, -3.98),
   poste('plateau', 'Commissariat du Plateau', 'COMMISSARIAT', 'Plateau', 5.3235, -4.019),
   poste('adjame', "Commissariat d'Adjamé", 'COMMISSARIAT', 'Adjamé', 5.364, -4.031),
@@ -36,6 +36,18 @@ function poste(
   longitude: number,
 ): Poste {
   return { idPoste, nomPoste, typePoste, commune, position: { latitude, longitude } }
+}
+
+// Ajoute un poste (utilisé par l'écran administrateur en démonstration)
+export function ajouterPosteDemo(demande: {
+  nomPoste: string
+  typePoste: Poste['typePoste']
+  commune: string
+  position: Coordonnees
+}): Poste {
+  const nouveau: Poste = { idPoste: `poste-${Date.now()}`, ...demande }
+  postes.push(nouveau)
+  return { ...nouveau }
 }
 
 function sansAccent(texte: string): string {

@@ -1,59 +1,115 @@
 import { useSyncExternalStore } from 'react'
 import { clientRequetes } from '../api/client'
-import type { Session } from '../api/types'
+import type { Session, SessionPersonnel } from '../api/types'
 
-const CLE = 'ayela-session'
-const ecouteurs = new Set<() => void>()
+// Deux sessions possibles sur un même appareil, jamais en même temps :
+// celle du citoyen et celle du personnel (agent ou administrateur).
+// Chacune reste enregistrée jusqu'à la déconnexion.
 
-function lire(): string | null {
-  try {
-    return localStorage.getItem(CLE)
-  } catch {
-    return null
+function creerStockage<T>(cle: string) {
+  const ecouteurs = new Set<() => void>()
+
+  function lire(): string | null {
+    try {
+      return localStorage.getItem(cle)
+    } catch {
+      return null
+    }
+  }
+
+  let brut: string | null = lire()
+  // La session lue est gardée en mémoire : tant que le texte ne change pas,
+  // on rend le même objet (sinon React croirait à un changement à chaque affichage)
+  let lue: { brut: string | null; valeur: T | null } = { brut: null, valeur: null }
+
+  function analyser(): T | null {
+    if (lue.brut !== brut) {
+      let valeur: T | null = null
+      if (brut) {
+        try {
+          valeur = JSON.parse(brut) as T
+        } catch {
+          valeur = null
+        }
+      }
+      lue = { brut, valeur }
+    }
+    return lue.valeur
+  }
+
+  function changer(valeur: string | null) {
+    brut = valeur
+    try {
+      if (valeur) localStorage.setItem(cle, valeur)
+      else localStorage.removeItem(cle)
+    } catch {
+      // sans stockage, la session ne dure que le temps de la page
+    }
+    ecouteurs.forEach((ecouteur) => ecouteur())
+  }
+
+  function abonner(ecouteur: () => void) {
+    ecouteurs.add(ecouteur)
+    return () => {
+      ecouteurs.delete(ecouteur)
+    }
+  }
+
+  return {
+    enregistrer: (session: T) => changer(JSON.stringify(session)),
+    effacer: () => changer(null),
+    lireSession: analyser,
+    useValeur: () => useSyncExternalStore(abonner, analyser),
   }
 }
 
-let brut: string | null = lire()
+const citoyen = creerStockage<Session>('ayela-session')
+const personnel = creerStockage<SessionPersonnel>('ayela-session-personnel')
 
-function changer(valeur: string | null) {
-  brut = valeur
-  // Nouvelle session ou fin de session : on oublie les données de la personne précédente
-  clientRequetes.clear()
-  try {
-    if (valeur) localStorage.setItem(CLE, valeur)
-    else localStorage.removeItem(CLE)
-  } catch {
-    // sans stockage, la session ne dure que le temps de la page
-  }
-  ecouteurs.forEach((ecouteur) => ecouteur())
-}
+// --- Citoyen -------------------------------------------------------------
 
 export function enregistrerSession(session: Session) {
-  changer(JSON.stringify(session))
+  clientRequetes.clear()
+  personnel.effacer()
+  citoyen.enregistrer(session)
 }
 
 export function effacerSession() {
-  changer(null)
-}
-
-function abonner(ecouteur: () => void) {
-  ecouteurs.add(ecouteur)
-  return () => {
-    ecouteurs.delete(ecouteur)
-  }
-}
-
-// Jeton de la session en cours (lu hors d'un composant, par exemple dans src/api/http.ts)
-export function jetonActuel(): string | null {
-  if (!brut) return null
-  try {
-    return (JSON.parse(brut) as Session).jeton
-  } catch {
-    return null
-  }
+  clientRequetes.clear()
+  citoyen.effacer()
 }
 
 export function useSession(): Session | null {
-  const valeur = useSyncExternalStore(abonner, () => brut)
-  return valeur ? (JSON.parse(valeur) as Session) : null
+  return citoyen.useValeur()
+}
+
+// --- Personnel (agent ou administrateur) ---------------------------------
+
+export function enregistrerSessionPersonnel(session: SessionPersonnel) {
+  clientRequetes.clear()
+  citoyen.effacer()
+  personnel.enregistrer(session)
+}
+
+export function effacerSessionPersonnel() {
+  clientRequetes.clear()
+  personnel.effacer()
+}
+
+export function useSessionPersonnel(): SessionPersonnel | null {
+  return personnel.useValeur()
+}
+
+// --- Commun -----------------------------------------------------------------
+
+// Jeton de la session en cours (lu hors d'un composant, par exemple dans src/api/http.ts)
+export function jetonActuel(): string | null {
+  return citoyen.lireSession()?.jeton ?? personnel.lireSession()?.jeton ?? null
+}
+
+// Fin de toute session (jeton refusé par le serveur)
+export function effacerToutesLesSessions() {
+  clientRequetes.clear()
+  citoyen.effacer()
+  personnel.effacer()
 }

@@ -57,7 +57,7 @@ export default function DeclarationEnregistree() {
       )}
 
       {avecCorrespondances && (
-          <section className="w-full space-y-3 text-left" aria-label="Postes correspondants">
+        <section className="w-full space-y-3 text-left" aria-label="Postes correspondants">
           <p className="text-sm text-muted">
             Les détails de l'objet ne sont pas affichés : présentez-vous au poste avec vos
             justificatifs.

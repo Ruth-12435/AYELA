@@ -33,6 +33,11 @@ export function formaterDate(iso: string): string {
   })
 }
 
+// « 30 déc. 2026, 14:05 » à partir d'une date-heure complète
+export function formaterDateHeure(dateHeure: string): string {
+  return new Date(dateHeure).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
 // « À l'instant », « Il y a 2 min », « Il y a 3 h », « Hier » ou « 8 déc. »
 export function depuis(dateHeure: string): string {
   const date = new Date(dateHeure)

@@ -42,7 +42,7 @@ export type DeclarationDemande = {
   typeObjetPerdu: string
   descriptionPerte: string
   dateApproximative: string
-   communeQuartier: string
+  communeQuartier: string
   // Facultatif, confidentiel : jamais montré au citoyen, sert seulement à la comparaison
   nomSurDocument?: string
 }
@@ -84,4 +84,80 @@ export type Statistiques = {
   objetsRetrouves: number
   postesPartenaires: number
   delais: { tranche: string; nombre: number }[]
+}
+
+// --- Personnel : agents de poste et administrateur ---------------------------
+
+export type RolePersonnel = 'AGENT' | 'ADMIN'
+
+export type SessionPersonnel = {
+  jeton: string
+  role: RolePersonnel
+  nom: string
+  poste: Poste | null
+  // Vrai tant que l'agent n'a pas choisi son propre mot de passe
+  doitChangerMotDePasse: boolean
+}
+
+export type StatutObjet = 'EN_STOCK' | 'REMIS'
+
+export type ObjetDemande = {
+  typeObjetTrouve: string
+  descriptionObjet: string
+  dateDecouverte: string
+  communeDecouverte: string
+  // Confidentiels : visibles par l'agent seulement
+  signesDistinctifs?: string
+  nomSurDocument?: string
+  photo?: File | null
+}
+
+export type Objet = {
+  idObjet: string
+  typeObjetTrouve: string
+  descriptionObjet: string
+  dateDecouverte: string
+  communeDecouverte: string
+  signesDistinctifs?: string
+  nomSurDocument?: string
+  photoUrl: string | null
+  statutObjet: StatutObjet
+  idPoste: string
+  idAgent: string
+}
+
+export type DeclarationAgent = {
+  idDeclaration: string
+  typeObjetPerdu: string
+  descriptionPerte: string
+  nomCitoyen: string
+  prenomCitoyen: string
+}
+
+export type Agent = {
+  idAgent: string
+  nomAgent: string
+  identifiantAgent: string
+  compteActif: boolean
+  poste: Poste
+}
+
+export type AgentDemande = {
+  nomAgent: string
+  identifiantAgent: string
+  motDePasseProvisoire: string
+  idPoste: string
+}
+
+export type PosteDemande = {
+  nomPoste: string
+  typePoste: TypePoste
+  commune: string
+  position: Coordonnees
+}
+
+export type RemiseContestee = Remise & {
+  typeObjet: string
+  poste: string
+  nomAgent: string
 }

@@ -1,4 +1,4 @@
-import { effacerSession, jetonActuel } from '../hooks/useSession'
+import { effacerToutesLesSessions, jetonActuel } from '../hooks/useSession'
 import { API_URL } from './config'
 
 export class ErreurApi extends Error {
@@ -11,7 +11,7 @@ export class ErreurApi extends Error {
 }
 
 type Options = {
-  methode?: 'GET' | 'POST' | 'PUT'
+  methode?: 'GET' | 'POST' | 'PUT' | 'PATCH'
   corps?: unknown
   formulaire?: FormData
   query?: Record<string, string | number | undefined>
@@ -54,7 +54,7 @@ export async function requete<T>(chemin: string, options: Options = {}): Promise
 
   if (!reponse.ok) {
     // Jeton refusé : la session n'est plus valable, on la supprime
-    if (reponse.status === 401 && jeton) effacerSession()
+    if (reponse.status === 401 && jeton) effacerToutesLesSessions()
     const message = (donnees as { message?: string } | null)?.message
     throw new ErreurApi(reponse.status, message ?? 'Une erreur est survenue.')
   }

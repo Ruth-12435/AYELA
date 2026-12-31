@@ -17,6 +17,7 @@ const liens = [
   { chemin: '/parametres', texte: 'Paramètres' },
   { chemin: '/connexion', texte: 'Connexion' },
   { chemin: '/mentions-legales', texte: 'Mentions légales' },
+  { chemin: '/personnel', texte: 'Espace du personnel' },
 ]
 
 // Titre affiché à côté de la flèche retour, selon l'adresse de l'écran.
