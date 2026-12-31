@@ -12,7 +12,7 @@ const DELAI_REPONSE_MS = 5 * 60 * 1000
 
 const titres: Record<Notification['typeNotification'], string> = {
   REMISE: 'Votre objet a été remis',
-  CONCORDANCE: 'Un objet pourrait correspondre',
+  CONCORDANCE: 'Correspondance possible',
 }
 
 // Écran « Notifications » (citoyen connecté) : on touche une notification pour agir

@@ -236,7 +236,7 @@ const notifications: Notification[] = [
   {
     idNotification: 'notif-concordance',
     typeNotification: 'CONCORDANCE',
-    message: 'Un objet ressemble à votre déclaration. 2 postes le détiennent.',
+    message: 'Des objets ressemblent à votre déclaration. Consultez les postes qui les détiennent.',
     dateEnvoi: new Date(`${hier()}T15:00:00`).toISOString(),
     idDeclaration: 'decl-sac',
     idRemise: null,

@@ -57,10 +57,7 @@ export default function DeclarationEnregistree() {
       )}
 
       {avecCorrespondances && (
-        <section className="w-full space-y-3 text-left" aria-labelledby="titre-correspondance">
-          <h2 id="titre-correspondance" className="text-lg font-bold">
-            Un objet ressemble à votre déclaration
-          </h2>
+          <section className="w-full space-y-3 text-left" aria-label="Postes correspondants">
           <p className="text-sm text-muted">
             Les détails de l'objet ne sont pas affichés : présentez-vous au poste avec vos
             justificatifs.

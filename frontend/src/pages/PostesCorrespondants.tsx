@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { listerDeclarations, listerPostesCorrespondants } from '../api/declarations'
+import { listerPostesCorrespondants } from '../api/declarations'
 import { messageGeneral } from '../api/http'
 import BadgeTypePoste from '../components/BadgeTypePoste'
 import { Chargement, ErreurChargement } from '../components/Chargement'
@@ -23,9 +23,8 @@ export default function PostesCorrespondants() {
     queryFn: () => listerPostesCorrespondants(idDeclaration, position.coords),
     enabled: demandeFaite,
   })
-  // Sert seulement à rappeler le nom de la déclaration (déjà chargée sur l'écran précédent)
-  const declarations = useQuery({ queryKey: ['declarations'], queryFn: listerDeclarations })
-  const declaration = declarations.data?.find((d) => d.idDeclaration === idDeclaration)
+  // Nombre total d'objets qui pourraient correspondre, tous postes confondus
+  const total = postes.data?.reduce((somme, p) => somme + p.nombreObjets, 0) ?? 0
 
   return (
     <div className="mx-auto max-w-md space-y-4 p-4">
@@ -36,9 +35,9 @@ export default function PostesCorrespondants() {
 
       {postes.data && postes.data.length > 0 && (
         <div className="rounded-xl bg-soft p-3 text-sm">
-          Un objet ressemble à votre déclaration
-          {declaration ? ` « ${declaration.typeObjetPerdu} »` : ''}. Les détails de l'objet ne sont
-          pas affichés : présentez-vous au poste avec vos justificatifs.
+          {total} {total > 1 ? 'objets pourraient correspondre' : 'objet pourrait correspondre'} à
+          votre déclaration. Les détails des objets ne sont pas affichés : présentez-vous au poste
+          avec vos justificatifs.
         </div>
       )}
       {postes.data?.length === 0 && (
