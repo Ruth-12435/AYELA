@@ -19,7 +19,15 @@ info:
 
     Points encore ouverts (non figés dans ce contrat) : seuil de similarité et
     pondérations du score, durée de conservation (ARTCI), durée de validité exacte du
-    code OTP, statut CLOTUREE de la déclaration (à confirmer).
+    code OTP.
+
+    Statuts : un objet est EN_STOCK ou REMIS ; une déclaration est EN_RECHERCHE, RESOLUE
+    (objet remis) ou RETIREE (retirée par le citoyen).
+
+    Confidentialité : les messages de notification restent neutres (jamais le type d'un
+    objet, jamais « un seul objet »), car plusieurs objets peuvent ressembler à une
+    déclaration. Les champs confidentiels (signesDistinctifs, nomSurDocument, photo)
+    ne sont jamais renvoyés au citoyen.
 servers:
   - url: http://localhost:8080/api/v1
     description: Développement
@@ -115,6 +123,33 @@ paths:
         '200': { $ref: '#/components/responses/SessionPersonnel' }
         '401': { description: 'Identifiant ou mot de passe incorrect' }
         '403': { description: 'Compte désactivé' }
+  /auth/personnel/mot-de-passe:
+    put:
+      tags: [Authentification]
+      summary: Changer mon mot de passe (agent de poste ou administrateur)
+      description: |
+        Sert au changement volontaire et au premier choix du mot de passe. Tant que
+        `doitChangerMotDePasse` est vrai dans la session, l'agent ne peut rien faire d'autre :
+        l'application l'envoie sur cet écran. Après un succès, le champ repasse à faux.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ancienMotDePasse, nouveauMotDePasse]
+              properties:
+                ancienMotDePasse: { type: string, format: password }
+                nouveauMotDePasse:
+                  type: string
+                  format: password
+                  minLength: 8
+                  maxLength: 64
+                  description: Différent de l'ancien mot de passe
+      responses:
+        '204': { description: 'Mot de passe modifié' }
+        '400': { $ref: '#/components/responses/Invalide' }
+        '401': { description: 'Ancien mot de passe incorrect' }
   /postes:
     get:
       tags: [Postes (public)]
@@ -255,12 +290,32 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Declaration' }
+  /declarations/{idDeclaration}/retrait:
+    post:
+      tags: [Citoyen]
+      summary: Retirer ma déclaration
+      description: Le citoyen retire sa propre déclaration. Elle passe de EN_RECHERCHE à RETIREE et n'est plus comparée aux objets.
+      parameters: [{ $ref: '#/components/parameters/idDeclaration' }]
+      responses:
+        '200':
+          description: Déclaration retirée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Declaration' }
+        '403': { description: 'Cette déclaration n''appartient pas au citoyen connecté' }
+        '404': { $ref: '#/components/responses/Introuvable' }
+        '409': { description: 'La déclaration n''est plus EN_RECHERCHE (déjà résolue ou retirée)' }
   /declarations/{idDeclaration}/postes-correspondants:
     get:
       tags: [Citoyen]
       summary: Postes correspondants à ma déclaration
-      description: "Ne donne que le poste et le nombre d'objets. Les détails de l'objet restent confidentiels : la vérification se fait en face à face au poste."
-      parameters: [{ $ref: '#/components/parameters/idDeclaration' }]
+      description: |
+        Ne donne que le poste et le nombre d'objets. Les détails de l'objet restent confidentiels : la vérification se fait en face à face au poste.
+        Avec `latitude` et `longitude`, les postes sont triés du plus proche au plus éloigné et portent `distanceKm` et `dureeMinutes`.
+      parameters:
+        - { $ref: '#/components/parameters/idDeclaration' }
+        - { name: latitude, in: query, required: false, schema: { type: number, format: double } }
+        - { name: longitude, in: query, required: false, schema: { type: number, format: double } }
       responses:
         '200':
           description: Postes qui détiennent un objet ressemblant
@@ -286,6 +341,15 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/Notification' }
+  /notifications/{idNotification}/lue:
+    put:
+      tags: [Citoyen]
+      summary: Marquer une notification comme lue
+      parameters:
+        - { name: idNotification, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: 'Notification marquée comme lue' }
+        '404': { $ref: '#/components/responses/Introuvable' }
   /notifications/abonnement:
     post:
       tags: [Citoyen]
@@ -379,6 +443,7 @@ paths:
     put:
       tags: [Agent de poste]
       summary: Modifier un objet
+      description: Sans nouvelle photo, la photo actuelle est conservée.
       parameters: [{ $ref: '#/components/parameters/idObjet' }]
       requestBody:
         required: true
@@ -456,7 +521,12 @@ paths:
               properties:
                 nomAgent: { type: string }
                 identifiantAgent: { type: string }
-                motDePasseProvisoire: { type: string, format: password }
+                motDePasseProvisoire:
+                  type: string
+                  format: password
+                  minLength: 8
+                  maxLength: 64
+                  description: Mot de passe de départ donné à l'agent. Le compte est créé avec doitChangerMotDePasse = vrai ; l'agent choisit son propre mot de passe à sa première connexion.
                 idPoste: { type: string, format: uuid }
       responses:
         '201':
@@ -486,6 +556,26 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Agent' }
+  /admin/agents/{idAgent}/mot-de-passe:
+    put:
+      tags: [Administrateur]
+      summary: Donner un nouveau mot de passe de départ à un agent
+      description: Pour un agent qui a oublié son mot de passe. L'agent devra en choisir un nouveau à sa prochaine connexion (doitChangerMotDePasse = vrai). L'administrateur ne connaît jamais le mot de passe choisi par l'agent.
+      parameters:
+        - { name: idAgent, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [motDePasseProvisoire]
+              properties:
+                motDePasseProvisoire: { type: string, format: password, minLength: 8, maxLength: 64 }
+      responses:
+        '204': { description: 'Mot de passe de départ enregistré' }
+        '400': { $ref: '#/components/responses/Invalide' }
+        '404': { $ref: '#/components/responses/Introuvable' }
   /admin/postes:
     get:
       tags: [Administrateur]
@@ -574,6 +664,9 @@ components:
               role: { type: string, enum: [AGENT, ADMIN] }
               nom: { type: string }
               poste: { $ref: '#/components/schemas/Poste' }
+              doitChangerMotDePasse:
+                type: boolean
+                description: Vrai tant que l'agent n'a pas choisi son propre mot de passe (premier accès ou réinitialisation)
   schemas:
     Telephone:
       type: string
@@ -597,7 +690,7 @@ components:
       enum: [EN_STOCK, REMIS]
     StatutDeclaration:
       type: string
-      enum: [EN_RECHERCHE, RESOLUE, CLOTUREE]
+      enum: [EN_RECHERCHE, RESOLUE, RETIREE]
     StatutRemise:
       type: string
       enum: [COMPTEE, CONTESTEE]
@@ -642,6 +735,10 @@ components:
         descriptionPerte: { type: string, maxLength: 500 }
         dateApproximative: { type: string, format: date }
         communeQuartier: { type: string }
+        nomSurDocument:
+          type: string
+          maxLength: 80
+          description: Facultatif, pour les documents et cartes seulement. Confidentiel, jamais renvoyé au citoyen ; sert à la comparaison.
     Declaration:
       allOf:
         - $ref: '#/components/schemas/DeclarationDemande'
@@ -668,6 +765,10 @@ components:
         communeDecouverte: { type: string }
         photo: { type: string, format: binary, description: 'Facultative, conservée chiffrée' }
         signesDistinctifs: { type: string, description: 'Confidentiel, jamais montré au citoyen' }
+        nomSurDocument:
+          type: string
+          maxLength: 80
+          description: Facultatif, pour les documents et cartes seulement. Confidentiel, jamais montré au citoyen.
     Objet:
       allOf:
         - $ref: '#/components/schemas/ObjetDemande'
@@ -677,6 +778,11 @@ components:
             statutObjet: { $ref: '#/components/schemas/StatutObjet' }
             idPoste: { type: string, format: uuid }
             idAgent: { type: string, format: uuid }
+            photoUrl:
+              type: string
+              nullable: true
+              readOnly: true
+              description: Adresse de la photo, nulle s'il n'y en a pas. Accessible seulement avec le jeton d'un agent du poste de l'objet.
     Remise:
       type: object
       properties:
@@ -702,6 +808,7 @@ components:
         dateEnvoi: { type: string, format: date-time }
         idDeclaration: { type: string, format: uuid, nullable: true }
         idRemise: { type: string, format: uuid, nullable: true }
+        lue: { type: boolean, description: 'Sert au compteur de notifications non lues' }
     Agent:
       type: object
       properties:
