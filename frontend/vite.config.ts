@@ -12,6 +12,10 @@ export default defineConfig({
       devOptions: {
         enabled: true,
       },
+      // Ajoute la gestion des notifications push (fichier public/push-sw.js) au service worker
+      workbox: {
+        importScripts: ['push-sw.js'],
+      },
       manifest: {
         name: 'AYELA',
         short_name: 'AYELA',

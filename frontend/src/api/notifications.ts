@@ -23,3 +23,14 @@ export async function marquerNotificationLue(idNotification: string): Promise<vo
   if (MODE_DEMO) return marquerNotificationLueDemo(idNotification)
   await requete(`/notifications/${idNotification}/lue`, { methode: 'PUT' })
 }
+
+export type AbonnementPush = {
+  endpoint: string
+  cles: { p256dh: string; auth: string }
+}
+
+// POST /notifications/abonnement : enregistre cet appareil pour recevoir les notifications push
+export async function enregistrerAbonnementPush(abonnement: AbonnementPush): Promise<void> {
+  if (MODE_DEMO) return
+  await requete('/notifications/abonnement', { methode: 'POST', corps: abonnement })
+}

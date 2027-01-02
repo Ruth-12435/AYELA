@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { messageGeneral } from '../api/http'
 import { marquerNotificationLue } from '../api/notifications'
 import type { Notification } from '../api/types'
+import ActivationPush from '../components/ActivationPush'
 import { Chargement, ErreurChargement } from '../components/Chargement'
 import { useNotifications } from '../hooks/useNotifications'
 import { depuis } from '../lib/dates'
@@ -39,6 +40,7 @@ export default function Notifications() {
 
   return (
     <div className="mx-auto max-w-md space-y-3 p-4">
+      <ActivationPush />
       {liste.isPending && <Chargement />}
       {liste.isError && (
         <ErreurChargement message={messageGeneral(liste.error)} onReessayer={() => liste.refetch()} />

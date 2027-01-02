@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { changerMaPhoto, lireMonProfil } from '../api/citoyen'
 import { messageGeneral } from '../api/http'
+import ActivationPush from '../components/ActivationPush'
 import { Chargement } from '../components/Chargement'
 import { effacerSession, useSession } from '../hooks/useSession'
 import { useTheme, type Preference } from '../hooks/useTheme'
@@ -110,6 +111,8 @@ export default function Parametres() {
           </>
         )}
       </section>
+
+      <ActivationPush />
 
       <section className="space-y-3 rounded-2xl border border-line bg-card p-4">
         <h2 className="font-bold">Apparence</h2>
